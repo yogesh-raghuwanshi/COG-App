@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COG Analysis – Supply Chain Network Optimizer</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- App CSS -->
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<!-- Top Navbar -->
+<nav class="navbar-top">
+    <div class="navbar-brand">
+        <i class="bi bi-geo-alt-fill"></i>
+        <span>COG Analysis</span>
+        <small>Supply Chain Network Optimizer</small>
+    </div>
+    <div class="navbar-actions">
+        <button class="btn-nav" id="btnLoadSample" title="Load sample data">
+            <i class="bi bi-database-fill"></i> Sample Data
+        </button>
+        <button class="btn-nav" id="btnDownloadTemplate" title="Download XLSX template">
+            <i class="bi bi-file-earmark-arrow-down"></i> Template
+        </button>
+    </div>
+</nav>
+
+<div class="app-container">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-toggle" id="sidebarToggle">
+            <i class="bi bi-chevron-left"></i>
+        </div>
+
+        <!-- Data Upload Section -->
+        <div class="sidebar-section">
+            <h6 class="section-title"><i class="bi bi-cloud-upload"></i> Data Input</h6>
+            <div class="upload-zone" id="uploadZone">
+                <input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
+                <i class="bi bi-file-earmark-spreadsheet upload-icon"></i>
+                <p>Drag & drop XLSX file<br><span>or click to browse</span></p>
+            </div>
+            <div class="data-status" id="dataStatus"></div>
+        </div>
+
+        <!-- Optimizer Section -->
+        <div class="sidebar-section">
+            <h6 class="section-title"><i class="bi bi-cpu"></i> Optimizer</h6>
+            <div class="control-group">
+                <label>Number of COG Sites</label>
+                <div class="cog-counter">
+                    <button class="btn-counter" id="cogMinus"><i class="bi bi-dash"></i></button>
+                    <input type="number" id="numCogs" value="3" min="1" max="20" class="cog-input">
+                    <button class="btn-counter" id="cogPlus"><i class="bi bi-plus"></i></button>
+                </div>
+            </div>
+            <button class="btn-optimize" id="btnOptimize" disabled>
+                <i class="bi bi-lightning-charge-fill"></i> Run Optimization
+            </button>
+            <div id="optimizerStatus" class="optimizer-status"></div>
+        </div>
+
+        <!-- Results Summary -->
+        <div class="sidebar-section" id="summarySection" style="display:none;">
+            <h6 class="section-title"><i class="bi bi-bar-chart-line"></i> Results Summary</h6>
+            <div id="summaryContent" class="summary-cards"></div>
+        </div>
+
+        <!-- Download Section -->
+        <div class="sidebar-section">
+            <h6 class="section-title"><i class="bi bi-download"></i> Downloads</h6>
+            <div class="download-buttons">
+                <button class="btn-download btn-download-input" id="btnExportInput" disabled>
+                    <i class="bi bi-file-earmark-arrow-down"></i> Download Input Data
+                </button>
+                <button class="btn-download btn-download-output" id="btnExportOutput" disabled>
+                    <i class="bi bi-file-earmark-check"></i> Download Output Results
+                </button>
+                <button class="btn-download btn-download-template" id="btnDownloadTemplate2">
+                    <i class="bi bi-file-earmark-ruled"></i> Download Blank Template
+                </button>
+            </div>
+        </div>
+
+        <!-- Map Controls Section -->
+        <div class="sidebar-section">
+            <h6 class="section-title"><i class="bi bi-sliders"></i> Map Controls</h6>
+
+            <div class="control-group">
+                <label><span class="dot dot-supplier"></span> Supplier Node Size</label>
+                <input type="range" class="form-range" id="sizeSupplier" min="4" max="30" value="12">
+                <span class="range-value" id="valSupplier">12</span>
+            </div>
+
+            <div class="control-group">
+                <label><span class="dot dot-customer"></span> Customer Node Size</label>
+                <input type="range" class="form-range" id="sizeCustomer" min="4" max="30" value="8">
+                <span class="range-value" id="valCustomer">8</span>
+            </div>
+
+            <div class="control-group">
+                <label><span class="dot dot-warehouse"></span> Warehouse Node Size</label>
+                <input type="range" class="form-range" id="sizeWarehouse" min="4" max="30" value="14">
+                <span class="range-value" id="valWarehouse">14</span>
+            </div>
+
+            <div class="control-group">
+                <label><span class="dot dot-cog"></span> COG Site Node Size</label>
+                <input type="range" class="form-range" id="sizeCog" min="4" max="30" value="16">
+                <span class="range-value" id="valCog">16</span>
+            </div>
+
+            <hr class="my-2">
+
+            <div class="control-group">
+                <label><i class="bi bi-arrows"></i> Flow Line Scale</label>
+                <input type="range" class="form-range" id="flowScale" min="1" max="10" value="5">
+                <span class="range-value" id="valFlowScale">5</span>
+            </div>
+
+            <!-- Layer Toggles -->
+            <div class="control-group mt-2">
+                <label class="form-check-label toggle-label">
+                    <input type="checkbox" class="form-check-input" id="toggleOriginalFlows" checked>
+                    Show Original Flows
+                </label>
+            </div>
+            <div class="control-group">
+                <label class="form-check-label toggle-label">
+                    <input type="checkbox" class="form-check-input" id="toggleOptimizedFlows" checked>
+                    Show Optimized Flows
+                </label>
+            </div>
+            <div class="control-group">
+                <label class="form-check-label toggle-label">
+                    <input type="checkbox" class="form-check-input" id="toggleLabels" checked>
+                    Show Labels
+                </label>
+            </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="sidebar-section">
+            <h6 class="section-title"><i class="bi bi-list-ul"></i> Legend</h6>
+            <div class="legend">
+                <div class="legend-item">
+                    <svg width="20" height="20"><polygon points="10,2 18,18 2,18" fill="#F59E0B" stroke="#D97706" stroke-width="1.5"/></svg>
+                    <span>Supplier / Plant</span>
+                </div>
+                <div class="legend-item">
+                    <svg width="20" height="20"><circle cx="10" cy="10" r="7" fill="#6699ee" stroke="#3B82F6" stroke-width="1.5"/></svg>
+                    <span>Customer / Demand</span>
+                </div>
+                <div class="legend-item">
+                    <svg width="20" height="20"><rect x="3" y="3" width="14" height="14" fill="#10B981" stroke="#059669" stroke-width="1.5"/></svg>
+                    <span>Warehouse / DC</span>
+                </div>
+                <div class="legend-item">
+                    <svg width="20" height="20"><polygon points="10,1 12.5,7.5 19,8 14,12.5 15.5,19 10,15.5 4.5,19 6,12.5 1,8 7.5,7.5" fill="#EF4444" stroke="#DC2626" stroke-width="1"/></svg>
+                    <span>COG Site (Optimized)</span>
+                </div>
+                <div class="legend-item">
+                    <svg width="24" height="10"><line x1="0" y1="5" x2="24" y2="5" stroke="#E74C3C" stroke-width="2" opacity="0.6"/></svg>
+                    <span>Original Flow</span>
+                </div>
+                <div class="legend-item">
+                    <svg width="24" height="10"><line x1="0" y1="5" x2="24" y2="5" stroke="#27AE60" stroke-width="2.5" stroke-dasharray="6,3"/></svg>
+                    <span>Optimized Flow</span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Map Area -->
+    <main class="map-container">
+        <div id="map"></div>
+        <!-- Loading Overlay -->
+        <div class="loading-overlay" id="loadingOverlay">
+            <div class="spinner-border text-light" role="status"></div>
+            <p id="loadingText">Running optimization...</p>
+        </div>
+    </main>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
+
+<!-- Scripts -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
